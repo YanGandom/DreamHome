@@ -1,3 +1,6 @@
+import {createIsland} from './island.js';
+import {createPigeons} from './pigeons.js';
+import {createGoldenDog} from './golden-dog.js';
 // CPU-only scene validation: real Three.js geometry, with DOM/renderer stubs.
 // This does not launch a browser and does not validate WebGL rendering.
 import fs from 'node:fs';
@@ -25,7 +28,7 @@ class Renderer{constructor(){this.domElement=element();this.shadowMap={};this.ca
 const THREE={...ThreeCore,WebGLRenderer:Renderer};
 const src=fs.readFileSync(new URL('./scene.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'');
 const createSceneEditor=options=>({update:noop,close:noop,builder:{close:noop},dragging:false,options});
-new Function('THREE','OrbitControls','RoundedBoxGeometry','mergeGeometries','createFurnitureSystem','createSceneEditor','createPlacement','createFloorSystem','createArchitectureSystem','createSceneMenu','createBuildingSystem','createScatterSystem',src)(THREE,OrbitControls,RoundedBoxGeometry,mergeGeometries,createFurnitureSystem,createSceneEditor,createPlacement,createFloorSystem,createArchitectureSystem,()=>{},createBuildingSystem,createScatterSystem);
+new Function('THREE','OrbitControls','RoundedBoxGeometry','mergeGeometries','createFurnitureSystem','createSceneEditor','createPlacement','createFloorSystem','createArchitectureSystem','createSceneMenu','createBuildingSystem','createScatterSystem','createGoldenDog','createPigeons','createIsland',src)(THREE,OrbitControls,RoundedBoxGeometry,mergeGeometries,createFurnitureSystem,createSceneEditor,createPlacement,createFloorSystem,createArchitectureSystem,()=>{},createBuildingSystem,createScatterSystem,createGoldenDog,createPigeons,createIsland);
 let vertices=0,invalid=0,meshes=0;
 window.__winterScene.scene.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;vertices+=p.count;for(const n of p.array)if(!Number.isFinite(n))invalid++}});
 console.log(JSON.stringify({ready:window.__sceneReady,meshes,vertices,invalid,...window.__winterScene.stats},null,2));

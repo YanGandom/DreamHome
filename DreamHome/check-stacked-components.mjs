@@ -15,8 +15,8 @@ test('foundation maximum is 20m on either axis and wall segments never exceed 6m
   for(const f of a.walls()){const size=f.localBounds.getSize(new THREE.Vector3());assert.ok(size.y*f.root.scale.y<=6+1e-6);s.resizeWallPreview(f.id,'top',20,{position:f.root.position.clone(),scale:f.root.scale.clone()});near(size.y*f.root.scale.y,6)}
   const w=b.addWall(id,'back');b.setHeight(30);near(b.getWall(w).localBounds.max.y,6);const saved=s.serialize();s.loadSaved(saved);assert.deepEqual(s.serialize(),saved);
 });
-test('upper floor components are thin bordered slabs, require support and retain independently rotated finishes',()=>{
-  const lower=b.addRoom({x:24,z:0}),upper=b.addUpper({x:24,z:0});assert.ok(upper,b.lastError);const r=b.room(upper);assert.equal(r.level,2);assert.equal(r.depth,2);near(new THREE.Box3().setFromObject(b.getModel(upper)).getSize(new THREE.Vector3()).y,.2);assert.equal(b.addUpper({x:45,z:0}),false);
+test('upper floor components are thin bordered slabs, can be placed freely and retain independently rotated finishes',()=>{
+  const lower=b.addRoom({x:24,z:0}),upper=b.addUpper({x:24,z:0});assert.ok(upper,b.lastError);const r=b.room(upper);assert.equal(r.level,2);assert.equal(r.depth,2);near(new THREE.Box3().setFromObject(b.getModel(upper)).getSize(new THREE.Vector3()).y,.2);assert.ok(b.addUpper({x:45,z:0}));
   assert.ok(b.setStyle(upper,'wood-long'));b.rotateFloor(upper);assert.equal(s.floorSystem.get(lower).styleId,'wood-planks');assert.ok(b.updateRoom(upper,{depth:3}));assert.ok(b.updateRoom(upper,{depth:1}));assert.equal(b.updateRoom(upper,{width:20.25}),false);
   const saved=s.serialize();s.loadSaved(saved);assert.deepEqual(s.serialize(),saved);near(s.floorSystem.get(upper).base.material.map.rotation,Math.PI/2);
 });

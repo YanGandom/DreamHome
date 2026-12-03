@@ -171,12 +171,19 @@ test('cancelled move pointer restores that drag, and Escape restores the whole o
   editor.select(sofa.id);const before=snapshot(),p=findHit();canvas.emit('pointerdown',p);canvas.emit('pointermove',{...p,clientX:p.clientX+24});canvas.emit('pointercancel',p);assert.equal(snapshot(),before);assert.equal(controls.enabled,true);assert.equal(editor.mode,'move');
   canvas.emit('pointerdown',p);canvas.emit('pointermove',{...p,clientX:p.clientX+24});canvas.emit('pointerup',p);winEvents.emit('keydown',{key:'Escape'});assert.equal(snapshot(),before);assert.equal(editor.selectedId,null);
 });
-test('delete and library restore retain color and location and close object UI',()=>{
-  editor.select(sofa.id);const before=snapshot();$('object-delete').click();assert.equal(sofa.root.visible,false);assert.equal(editor.selectedId,null);const card=$('library-list').children.find(c=>c.dataset.itemId===sofa.id);assert.equal(card.dataset.restoreId,sofa.id);card.click();assert.equal(sofa.root.visible,true);assert.equal(snapshot(),before);assert.equal(editor.mode,'move');
+test('clicking a stored model picks it up and only restores it after a scene drop',()=>{
+  overhead();editor.select(sofa.id);const color=sofa.color;$('object-delete').click();assert.equal(sofa.root.visible,false);assert.equal(editor.selectedId,null);const card=$('library-list').children.find(c=>c.dataset.itemId===sofa.id);assert.equal(card.dataset.restoreId,sofa.id);card.click();assert.equal(sofa.root.visible,false);assert.equal(controls.enabled,false);const point=project(new THREE.Vector3(9,.15,7.5));winEvents.emit('pointerdown',point);winEvents.emit('pointerup',point);assert.equal(sofa.root.visible,true);assert.equal(sofa.color,color);assert.equal(editor.selectedId,sofa.id);assert.equal(editor.mode,'move');
 });
 test('catalog addition enters move mode and supports confirm and autosave',()=>{
-  editor.setCategory('all');assert.equal($('library-search'),undefined);const count=system.all().length;$('library-list').children.find(c=>c.dataset.itemId==='salon-sofa').click();assert.equal(system.all().length,count+1);assert.ok(editor.selectedId.startsWith('copy-'));assert.equal(editor.mode,'move');$('object-confirm').click();assert.deepEqual(JSON.parse(storage.get(editor.storageKey)),system.serialize());
+  system.resetItem(sofa.id);
+  overhead();editor.setCategory('all');assert.equal($('library-search'),undefined);const count=system.all().length;$('library-list').children.find(c=>c.dataset.itemId==='salon-sofa').click();assert.equal(system.all().length,count);assert.equal(editor.dragging,true);const point=project(new THREE.Vector3(9,.15,7.5));winEvents.emit('pointerdown',point);winEvents.emit('pointerup',point);assert.equal(system.all().length,count+1);assert.ok(editor.selectedId.startsWith('copy-'));assert.equal(editor.mode,'move');$('object-confirm').click();assert.deepEqual(JSON.parse(storage.get(editor.storageKey)),system.serialize());system.remove(system.all().at(-1).id);
 });
+test('click pickup cancels without creating a model and restores camera control',()=>{
+  editor.close();editor.setCategory('all');const before=snapshot(),count=system.all().length;
+  $('library-list').children.find(c=>c.dataset.itemId==='salon-chair-a').click();assert.equal(editor.dragging,true);assert.equal(controls.enabled,false);assert.equal(system.all().length,count);
+  winEvents.emit('keydown',{key:'Escape'});assert.equal(editor.dragging,false);assert.equal(controls.enabled,true);assert.equal(snapshot(),before);
+});
+
 test('browsing mode allows camera orbit and suppresses the object menu',()=>{
   editor.setEditing(false);tap(findHit());assert.equal(editor.selectedId,null);assert.equal($('object-ui').hidden,true);editor.setEditing(true);
 });
@@ -194,6 +201,18 @@ function libraryCard(id){
   const family=system.get(id)?.catalogId||id;const card=$('library-list').children.find(c=>c.dataset.restoreId===id||c.dataset.itemId===family);assert.ok(card,id);return card;
 }
 const libraryPoint={clientX:1730,clientY:400};
+test('all four authored wall cards retain the real mouse/touch click target and enter carry mode',()=>{
+  for(const pointerType of ['mouse','touch'])for(const id of ['wall-1','wall-2','wall-5','wall-8']){
+    editor.close();editor.setCategory('walls');const before=snapshot(),card=$('library-list').children.find(c=>c.dataset.itemId===id);assert.ok(card);
+    card.emit('pointerdown',{...libraryPoint,pointerType});
+    // A browser dispatches click to the pointer capture target. A dock capture
+    // silently bypasses every card's click handler, unlike a direct .click().
+    assert.equal(card.hasPointerCapture(1),true);assert.equal($('library-list').hasPointerCapture(1),false);
+    const target=card.hasPointerCapture(1)?card:$('library-list');winEvents.emit('pointerup',{...libraryPoint,pointerType});target.click();
+    assert.equal(editor.dragging,true,id);assert.equal(controls.enabled,false);assert.equal(snapshot(),before);
+    winEvents.emit('keydown',{key:'Escape'});assert.equal(controls.enabled,true);assert.equal(snapshot(),before);
+  }
+});
 function startLibraryDrag(id,point){const card=libraryCard(id);card.emit('pointerdown',libraryPoint);winEvents.emit('pointermove',point);return card}
 test('component library uses model previews with accessible names and no visible name text',()=>{
   const card=libraryCard('salon-chair-a');assert.equal(card.tagName,'BUTTON');assert.equal(card.textContent,'');assert.equal(card.children.length,1);assert.equal(card.children[0].tagName,'IMG');assert.ok(card.children[0].src.startsWith('mock-model:'));assert.ok(card.attributes['aria-label'].includes('扶手椅'));
@@ -228,8 +247,8 @@ test('similar lamps share one card, and stored variants restore one by one witho
   const count=system.all().length,ids=['salon-lamp-b','hearth-lamp-a'];system.setColor(ids[0],'#638b9c');for(const id of ids)system.remove(id);
   const removed=system.serialize();assert.equal($('library-list').children.length,2);
   const point=project(new THREE.Vector3(9,.14,7.5));startLibraryDrag(ids[0],point);winEvents.emit('pointercancel',point);assert.deepEqual(system.serialize(),removed);
-  for(const id of ids){editor.setCategory('lighting');const card=$('library-list').children.find(c=>c.dataset.itemId==='salon-lamp-a');assert.equal(card.dataset.restoreId,id);card.emit('pointerdown',libraryPoint);winEvents.emit('pointerup',libraryPoint);card.click();assert.equal(editor.selectedId,id);assert.equal(system.all().length,count);editor.close();assert.equal($('library-list').children.length,2)}
-  assert.equal(system.get(ids[0]).color,'#638b9c');assert.deepEqual(system.get(ids[0]).root.position.toArray(),removed.items.find(r=>r.id===ids[0]).position);
+  for(const id of ids){editor.setCategory('lighting');const card=$('library-list').children.find(c=>c.dataset.itemId==='salon-lamp-a');assert.equal(card.dataset.restoreId,id);card.emit('pointerdown',libraryPoint);winEvents.emit('pointerup',libraryPoint);card.click();assert.equal(editor.selectedId,null);winEvents.emit('pointerdown',point);winEvents.emit('pointerup',point);assert.equal(editor.selectedId,id);assert.equal(system.all().length,count);editor.close();assert.equal($('library-list').children.length,2)}
+  assert.equal(system.get(ids[0]).color,'#638b9c');assert.ok(system.get(ids[0]).root.position.x>8);
   system.loadSaved(system.serialize());editor.setCategory('lighting');assert.equal($('library-list').children.length,2);
   system.load(before);editor.setCategory('all');
 });
@@ -269,6 +288,16 @@ checkWallHandles({system,scene,camera,editor,canvas,controls,$,winEvents,project
 checkBuildingControls({system,scene,camera,editor,canvas,controls,$,winEvents,project,tap,test,initial});
 checkSelection({system,scene,camera,editor,canvas,controls,project,tap,test,initial});
 checkScatter({system,scene,camera,editor,controls,canvas,tap,$,winEvents,categories,project,test,initial,storage});
+test('clicked construction and spray tools can be carried and cancelled without orbit or edits',()=>{
+  editor.close();editor.builder.close();system.load(initial);overhead();
+  for(const category of ['foundation','props']){
+    editor.setCategory(category);const before=snapshot(),card=$('library-list').children[0];assert.ok(card);
+    card.emit('pointerdown',libraryPoint);winEvents.emit('pointerup',libraryPoint);card.click();assert.equal(controls.enabled,false);assert.equal(snapshot(),before);
+    winEvents.emit('keydown',{key:'Escape'});assert.equal(controls.enabled,true);assert.equal(snapshot(),before);
+  }
+  editor.setCategory('props');const card=$('library-list').children[0],point=project(new THREE.Vector3(9,.14,7.5));
+  card.click();winEvents.emit('pointerdown',point);winEvents.emit('pointerup',point);assert.ok(system.scatter.size>0);assert.equal(controls.enabled,true);system.load(initial);editor.setCategory('all');
+});
 test('railing side strips resize in touch editing and stair color menus include the entrance original finish',()=>{
   editor.close();editor.builder.close();system.load(initial);const r=system.add('balcony-railing');system.move(r.id,24,0,.14);camera.position.set(24,10,12);controls.target.set(24,0,0);controls.update();camera.updateMatrixWorld(true);editor.select(r.id);
   const handles=scene.getObjectByName('WallResizeHandles'),right=handles.getObjectByName('WallResize-right');assert.equal(handles.visible,true);assert.equal(handles.getObjectByName('WallResize-top').visible,false);

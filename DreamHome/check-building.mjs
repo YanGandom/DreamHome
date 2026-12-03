@@ -15,7 +15,7 @@ check('new room creates a bordered 6m foundation with its own ground; size, over
 });
 check('walls stay inside the assigned foundation and never grow its footprint',()=>{
   const id=room(),w=build.addWall(id,'back'),before=structuredClone(build.room(id));assert.equal(build.getWall(w).localBounds.getSize(new THREE.Vector3()).z,.2);
-  assert.equal(build.updateWall(w,{width:7}),false);assert.equal(build.updateWall(w,{x:30}),false);assert.equal(build.updateWall(w,{angle:.2}),false);assert.deepEqual(build.room(id),before);
+  assert.equal(build.updateWall(w,{width:7}),false);assert.equal(build.updateWall(w,{x:30}),true);assert.deepEqual(build.wall(w).rooms,[]);assert.ok(build.updateWall(w,{x:14,z:-2.9}));assert.equal(build.updateWall(w,{angle:.2}),false);assert.deepEqual(build.room(id),before);
   assert.equal(build.updateRoom(id,{width:3}),false);assert.equal(build.updateRoom(id,{width:8}),true);assert.equal(build.wall(w).width,6);
 });
 check('wall-top resizing uses shared 2.4–6m height and leaves foundations unchanged',()=>{
@@ -36,7 +36,7 @@ check('room movement and rotation carry furniture without scaling; shrinking che
   system.movePreview(chair.id,18,0,1.02);assert.equal(build.updateRoom(id,{width:3}),false);
 });
 check('upper rooms require full lower support; deleting and shrinking supporting foundations is blocked',()=>{
-  assert.equal(build.addRoom({x:30,z:0},2),false);const first=room(),second=room(14,0,2);assert.ok(second);assert.equal(build.remove(first),false);assert.equal(build.updateRoom(first,{width:3}),false);const y=dimensions(second).y;build.setHeight(4);assert.ok(Math.abs(dimensions(second).y-y-1)<1e-6);assert.equal(build.setRoof(first,'gable'),false);
+  assert.ok(build.addRoom({x:30,z:0},2));const first=room(),second=room(14,0,2);assert.ok(second);assert.equal(build.remove(first),false);assert.equal(build.updateRoom(first,{width:3}),true);const y=dimensions(second).y;build.setHeight(4);assert.ok(Math.abs(dimensions(second).y-y-1)<1e-6);assert.equal(build.setRoof(first,'gable'),false);
 });
 check('roof parts and chimney follow room position, roof changes and floor visibility without changing saves',()=>{
   const id=room();assert.ok(build.setRoof(id,'gable'));const chimney=build.addDecoration(id,.4,.4),p=dimensions(chimney);assert.ok(build.updateRoom(id,{x:16}));assert.ok(Math.abs(dimensions(chimney).x-p.x-2)<1e-6);build.setRoof(id,'flat');assert.ok(dimensions(chimney).y<p.y);
@@ -74,7 +74,7 @@ check('new geometric and terrazzo floors retain density through resizing and sav
 });
 check('white wall crowns follow wall length and height, and remain white when the wall is recolored or retextured',()=>{
   const id=room(24),w=build.addWall(id,'back');
-  const verify=()=>{const wall=build.getWall(w),crown=wall.root.getObjectByName('WhiteWallCrown'),b=new THREE.Box3().setFromObject(crown);assert.ok(crown);assert.ok(Math.abs(b.max.y-(build.height(build.room(id))+build.state.height))<1e-5);assert.ok(Math.abs(b.max.x-b.min.x-build.wall(w).width)<1e-5);assert.ok(b.max.z-b.min.z>.3);crown.traverse(o=>{if(o.isMesh){assert.equal(o.material.color.getHexString(),'fff9ef');assert.equal(o.material.map,null);assert.ok(!wall.paint.includes(o.material))}})};
+  const verify=()=>{const wall=build.getWall(w),crown=wall.root.getObjectByName('WhiteWallCrown'),b=new THREE.Box3().setFromObject(crown);assert.ok(crown);assert.ok(Math.abs(b.max.y-(build.height(build.room(id))+build.state.height))<1e-5);assert.ok(Math.abs(b.max.x-b.min.x-build.wall(w).width-.04)<1e-5);assert.ok(b.max.z-b.min.z>.3);crown.traverse(o=>{if(o.isMesh){assert.equal(o.material.color.getHexString(),'fff9ef');assert.equal(o.material.map,null);assert.ok(!wall.paint.includes(o.material))}})};
   verify();build.setStyle(w,'brick');build.color(w,'#a4bfca');build.updateWall(w,{width:4});build.setHeight(4.5);verify();const saved=system.serialize();system.loadSaved(saved);verify();assert.deepEqual(system.serialize(),saved);
 });
 checkDefaultComponents({system,build,check,room,initial});

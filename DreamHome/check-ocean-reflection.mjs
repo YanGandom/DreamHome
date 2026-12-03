@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import * as THREE from './vendor/three.module.js';
+import {createOceanReflection} from './ocean-reflection.js';
+import {createOceanMaterial} from './ocean-material.js';
+const scene=new THREE.Scene(),water=new THREE.Mesh(),material=createOceanMaterial(28,26),camera=new THREE.PerspectiveCamera(40,1.5,.1,150);water.position.y=-.88;camera.position.set(12,20,30);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+const reflection=createOceanReflection(scene,water,material);let target=null,rendered=0;
+const renderer={getRenderTarget:()=>target,setRenderTarget:t=>target=t,clear(){},clippingPlanes:[],xr:{enabled:false},shadowMap:{autoUpdate:true},render(s,c){rendered++;assert.equal(water.visible,false);assert.ok(Math.abs(c.position.y-(-21.76))<.00001);assert.equal(this.clippingPlanes.length,1)}};
+reflection.render(renderer,camera);assert.equal(rendered,1);assert.equal(target,null);assert.equal(water.visible,true);assert.equal(renderer.clippingPlanes.length,0);assert.equal(renderer.shadowMap.autoUpdate,true);assert.equal(material.uniforms.reflectionReady.value,1);
+camera.position.x++;renderer.render=()=>{throw new Error('test GPU failure')};assert.throws(()=>reflection.render(renderer,camera));assert.equal(water.visible,true);assert.equal(target,null);assert.equal(renderer.shadowMap.autoUpdate,true);reflection.dispose();material.dispose();
+console.log('PASS reflection camera, clipping and renderer-state restoration. Not GPU validation.');

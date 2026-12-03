@@ -5,7 +5,7 @@ const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8'),ids=[
 const check=(name,fn)=>{fn();cases.push(name)};
 check('all DOM IDs are unique and every literal runtime element reference exists',()=>{
   assert.equal(new Set(ids).size,ids.length);
-  for(const file of ['scene.js','editor.js','building-controls.js','scene-menu.js','object-controls.js','floor-controls.js','scatter-controls.js']){
+  for(const file of ['scene.js','editor.js','building-controls.js','scene-menu.js','object-controls.js','floor-controls.js','scatter-controls.js','game-flow.js','settings.js','progression-ui.js']){
     const source=fs.readFileSync(new URL(file,import.meta.url),'utf8');
     for(const m of source.matchAll(/(?:\$|getElementById)\('([\w-]+)'\)/g))assert.ok(ids.includes(m[1]),file+': '+m[1]);
   }

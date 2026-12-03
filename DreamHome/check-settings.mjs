@@ -7,6 +7,7 @@ import {createLevelConfig,LEVEL_CONFIG_KEY,validateLevelDraft} from './level-con
 import {createProgression} from './progression.js';
 import {makeLevelLayout,evaluateLevel} from './levels.js';
 import {getLanguage,translate} from './i18n.js';
+import presets from './level-presets.js';
 const app=window.__winterScene,s=app.furnitureSystem,initial=s.serialize(),cases=[];
 class Element{constructor(){this.children=[];this.events={};this.hidden=true;this.disabled=false;this.value='';this.attrs={};this.classList={toggle(){}}}append(...v){this.children.push(...v)}replaceChildren(...v){this.children=v}addEventListener(k,f){(this.events[k]??=[]).push(f)}setAttribute(k,v){this.attrs[k]=v}focus(){}async emit(type){for(const fn of this.events[type]||[])await fn({preventDefault(){},stopImmediatePropagation(){},target:this})}async click(){if(!this.disabled)await this.emit('click')}}
 const ids=[...fs.readFileSync('index.html','utf8').matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]),nodes=new Map(ids.map(id=>[id,new Element()]));
@@ -46,5 +47,18 @@ await test('Asi unlocks every prop, finish and level, persists independently of 
  $('settings-code').value='Asi';await $('settings-code-form').emit('submit');assert.equal(progress.allLevelsAvailable(),true);assert.ok(progress.catalog.every(r=>progress.allowed(r.id)));assert.ok(progress.options.every(r=>progress.finishAllowed(r)));assert.equal(progress.state.counts.levels,1);
  progress.showLevels();assert.equal($('level-picker').hidden,false);assert.equal($('level-list').children.length,21);await $('level-list').children[14].click();assert.equal($('level-picker').hidden,true);assert.ok($('level-brief-title').textContent.includes('第 15 关'));await $('level-brief-start').click();assert.deepEqual(calls.pop(),['level',15]);
  const p=createProgression({catalog:progress.catalog,options:progress.options,storage});assert.equal(p.allLevelsAvailable(),true);assert.equal(p.levelAvailable(21),true);assert.equal(p.state.completed.length,1);
+});
+await test('AsiReset requires confirmation and AsiScene opens a separate persisted scene editor',async()=>{
+ let resetCalls=0,edited=null,saved=0;fakeApp.game={levelId:2,editScene:id=>edited=id,saveScene:()=>{saved++;return true},resetAll:()=>resetCalls++,home:()=>calls.push(['home'])};
+ const before=JSON.stringify(progress.state);$('settings-code').value='AsiReset';await $('settings-code-form').emit('submit');assert.equal($('reset-all-panel').hidden,false);assert.equal(resetCalls,0);assert.equal(JSON.stringify(progress.state),before);
+ await $('reset-all-cancel').click();assert.equal($('reset-all-panel').hidden,true);assert.equal(resetCalls,0);$('settings-code').value='AsiReset';await $('settings-code-form').emit('submit');await $('reset-all-confirm').click();assert.equal(resetCalls,1);
+ $('settings-code').value='AsiScene';await $('settings-code-form').emit('submit');assert.equal(progress.state.sceneUnlocked,true);assert.equal($('scene-config-panel').hidden,false);assert.equal($('scene-level').value,'2');assert.equal($('scene-level').children.length,21);await $('scene-config-start').click();assert.equal(edited,2);await $('scene-edit-save').click();assert.equal(saved,1);assert.ok($('scene-edit-status').textContent.includes('场景已保存'));
+});
+await test('scene baselines persist, export to published presets and survive task edits; invalid or failed saves stay atomic',()=>{
+ const scene=structuredClone(initial);scene.items[0].color='#d9a449';config.setScene(1,scene);const revision=config.get(1).revision;assert.deepEqual(createLevelConfig(storage).get(1).initialLayout,scene);
+ const task=config.draft(1);task.width=10;config.set(1,task);assert.deepEqual(config.get(1).initialLayout,scene);assert.notEqual(config.get(1).revision,revision);
+ const exported=config.export(),before=JSON.stringify(exported),savedPresets=presets.scenes;try{presets.scenes=exported.scenes;assert.deepEqual(createLevelConfig({getItem:()=>null}).get(1).initialLayout,scene)}finally{presets.scenes=savedPresets}
+ assert.throws(()=>config.setScene(1,{version:1,items:[{position:[NaN,0,0],rotation:0}]}));assert.equal(JSON.stringify(config.export()),before);
+ const failing=createLevelConfig({getItem:k=>storage.getItem(k),setItem(){throw Error('quota')}}),old=failing.export();assert.throws(()=>failing.setScene(1,initial));assert.deepEqual(failing.export(),old);
 });
 settings.audio.dispose();s.load(initial);console.log(JSON.stringify({passed:cases.length,cases,scope:'Actual game state, configuration persistence and simulated form events'},null,2));

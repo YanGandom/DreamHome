@@ -38,7 +38,7 @@ export function checkArchitecture({system,scene,camera,editor,canvas,controls,$,
   });
   test('wall edits respect a fixed foundation and carry unscaled wall attachments',()=>{
     const f={...a.footprint},originalSize=new THREE.Box3().setFromObject(art.root).getSize(new THREE.Vector3()),local=structuredClone(art.mount),before=JSON.stringify(system.serialize());
-    system.beginGesture();assert.equal(system.lengthPreview(wall.id,12),false);assert.deepEqual(a.footprint,f);assert.equal(system.movePreview(wall.id,wall.root.position.x-1,wall.root.position.z-2),false);
+    system.beginGesture();assert.equal(system.lengthPreview(wall.id,12),false);assert.deepEqual(a.footprint,f);assert.equal(system.movePreview(wall.id,wall.root.position.x-1,wall.root.position.z-2),true);
     system.lengthPreview(wall.id,6);system.movePreview(wall.id,-4,-2);assert.equal(system.rotationPreview(wall.id,25),true);assert.ok(art.root.position.distanceTo(wall.root.localToWorld(new THREE.Vector3(...local.local)))<1e-6);assert.deepEqual(art.root.scale.toArray(),[1,1,1]);assert.deepEqual(a.footprint,f);
     assert.ok(Math.abs(art.localBounds.getSize(new THREE.Vector3()).y-originalSize.y)<1e-6);system.commitGesture();const after=JSON.stringify(system.serialize());system.undo();assert.equal(JSON.stringify(system.serialize()),before);assert.deepEqual(a.footprint,f);system.redo();assert.equal(JSON.stringify(system.serialize()),after);
     const saved=system.serialize(),footprint={...a.footprint};system.load(initial);system.loadSaved(saved);assert.deepEqual(system.serialize(),saved);assert.deepEqual(a.footprint,footprint);reset();
@@ -88,7 +88,7 @@ export function checkArchitecture({system,scene,camera,editor,canvas,controls,$,
     for(const source of ['wall-1','wall-2','wall-5']){
       reset();const room=build.addRoom({x:14,z:0});assert.ok(room);camera.position.set(18,15,14);controls.target.set(14,1,0);controls.update();camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);editor.setCategory('walls');
       const before=system.serialize(),point=project(new THREE.Vector3(14,1.02,0));startLibraryDrag(source,point);winEvents.emit('pointerup',point);
-      const copy=system.get(editor.selectedId);assert.ok(copy);assert.equal(copy.sourceId,source);assert.ok(Math.abs(copy.root.position.x-14)<.02);assert.ok(Math.abs(copy.root.position.z)<.02);assert.ok(a.validWall(copy));editor.close();
+      const copy=system.get(editor.selectedId);assert.ok(copy);assert.equal(copy.sourceId,source);const body=(copy.collisionBounds||copy.localBounds).clone().applyMatrix4(copy.root.matrixWorld);assert.ok(Math.min(Math.abs(body.min.x-11),Math.abs(body.max.x-17),Math.abs(body.min.z+3),Math.abs(body.max.z-3))<.03);assert.ok(a.validWall(copy));editor.close();
       const placed=system.serialize();system.undo();assert.deepEqual(system.serialize(),before);system.redo();assert.deepEqual(system.serialize(),placed);
       editor.select(copy.id);$('object-delete').click();assert.equal(copy.root.visible,false);assert.equal($('library-list').children.find(c=>c.dataset.itemId===source).dataset.restoreId,copy.id);
       startLibraryDrag(source,point);winEvents.emit('pointerup',point);assert.equal(editor.selectedId,copy.id);assert.equal(copy.root.visible,true);editor.close();

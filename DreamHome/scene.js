@@ -246,7 +246,8 @@ furnishing('garden-streetlamp-left','庭院路灯 · 左','lighting',()=>streetl
 furnishing('garden-streetlamp-right','庭院路灯 · 右','lighting',()=>streetlamp(7.7,7.1),[M.dark]);
 
 // Soft miniature studio lighting. The shadow plane is not part of the architecture.
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.13}));ground.rotation.x=-Math.PI/2;ground.position.y=-.65;ground.receiveShadow=true;scene.add(ground);
+// The island terrain receives shadows directly. A legacy shadow plane above
+// sea level wrote depth across the ocean and concealed the water surface.
 const hemi=new THREE.HemisphereLight('#e3edff','#bca082',2.15);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff0d2',3.2);sun.position.set(-7,17,12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:55});sun.shadow.bias=-.00035;sun.shadow.normalBias=.035;sun.shadow.radius=3;scene.add(sun);
 const fill=new THREE.DirectionalLight('#d5e6ff',1.25);fill.position.set(10,8,-5);scene.add(fill);

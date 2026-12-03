@@ -15,7 +15,7 @@ test('default tile fragments become three contiguous editable areas and legacy s
 test('four outdoor tile styles preserve physical texture density through move, resize, rotation and reload',()=>{
   prepare();const id=b.addPaving({x:24,z:0});assert.ok(id,b.lastError);const styles=b.outdoorStyles.filter(s=>s.family==='tiles');assert.equal(styles.length,4);
   for(const style of styles){assert.ok(b.setStyle(id,style.id));assert.ok(b.updatePaving(id,{width:5,depth:2}));const finish=b.getModel(id).getObjectByName('OutdoorPlotFinish');near(finish.material.map.repeat.x/5,1/style.span);near(finish.material.map.repeat.y/2,1/style.span);assert.equal(finish.geometry.parameters.width,5);assert.ok(b.rotatePaving(id));assert.equal(b.paving(id).width,2);assert.equal(b.paving(id).depth,5)}
-  assert.equal(b.updatePaving(id,{width:.5}),false);assert.equal(b.updatePaving(id,{width:21}),false);assert.equal(b.updatePaving(id,{x:40}),false);assert.equal(b.addPaving({x:0,z:0}),false);
+  assert.equal(b.updatePaving(id,{width:.5}),false);assert.equal(b.updatePaving(id,{width:21}),false);assert.equal(b.updatePaving(id,{x:40}),true);assert.equal(b.addPaving({x:0,z:0}),false);
   const saved=s.serialize();s.loadSaved(saved);assert.deepEqual(s.serialize(),saved);
 });
 test('four garden styles have full brick edging, distinct flowers and animated daisy butterflies',()=>{
@@ -39,10 +39,10 @@ test('spray patches are picked in front of paving and move, delete and undo inde
   const r=s.get(id),before=s.serialize();s.beginGesture();assert.ok(s.movePreview(id,r.root.position.x,r.root.position.z+1));s.commitGesture();const moved=s.serialize();assert.deepEqual(scatter.serialize().filter(c=>c.type==='leaves'),other);assert.equal(s.movePreview(id,0,0),false);assert.deepEqual(s.serialize(),moved);s.undo();assert.deepEqual(s.serialize(),before);s.redo();assert.deepEqual(s.serialize(),moved);
   s.remove(id);assert.equal(scatter.serialize().some(c=>c.patch===id),false);assert.deepEqual(scatter.serialize(),other);s.undo();assert.deepEqual(s.serialize(),moved);s.loadSaved(moved);assert.deepEqual(s.serialize(),moved);
 });
-test('snow maximum grows exactly four times, retains seven anchors and refuses oversized edge growth',()=>{
+test('snow maximum grows exactly four times, retains seven anchors and allows open-ground growth',()=>{
   const point=prepare();near(SNOW_SIZES[2].radius,.135*4);near(SNOW_SIZES[2].height,.085*4);
   scatter.paint('snow',point,.1);scatter.flush();const batch=scatter.root.getObjectByName('Scatter-snow'),count=batch.count;scatter.paint('snow',point,3);scatter.flush();assert.equal(batch.count,count);assert.equal(scatter.levelAt('snow',point),3);
-  scatter.beginStroke();const edge=new THREE.Vector3(26.5,.14,0);scatter.paint('snow',edge,.1);scatter.flush();assert.equal(scatter.levelAt('snow',edge),1);scatter.paint('snow',edge,3);scatter.flush();assert.equal(scatter.levelAt('snow',edge),1);
-  const id=scatter.serialize().find(c=>c.x===48&&c.z===0).patch,before=s.serialize();assert.equal(s.movePreview(id,26.5,0),false);assert.deepEqual(s.serialize(),before);
+  scatter.beginStroke();const edge=new THREE.Vector3(26.5,.14,0);scatter.paint('snow',edge,.1);scatter.flush();assert.equal(scatter.levelAt('snow',edge),1);scatter.paint('snow',edge,3);scatter.flush();assert.equal(scatter.levelAt('snow',edge),3);
+  const id=scatter.serialize().find(c=>c.x===48&&c.z===0).patch,before=s.serialize();assert.equal(s.movePreview(id,26.5,0),true);
 });
 s.load(initial);console.log(JSON.stringify({passed:cases.length,cases,scope:'CPU real geometry, texture parameters, picking, animation, history and save'},null,2));

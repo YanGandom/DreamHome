@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8'),start=html.indexOf('async function checkFile('),end=html.indexOf('    try{\n      if(location.protocol',start),source=html.slice(start,end);
+const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replaceAll('\r\n','\n'),start=html.indexOf('async function checkFile('),end=html.indexOf('    try{\n      if(location.protocol',start),source=html.slice(start,end);
+assert.ok(start>=0&&end>start,'loader function is isolated before compiling the test');
 const factory=new Function('fetch','location','setTimeout','clearTimeout','AbortController',source+';return checkFile');
 function setup(fetch){return factory(fetch,{href:'http://127.0.0.1:4173/?v=test'},(fn,ms)=>{if(ms<10000)queueMicrotask(fn);return 1},()=>{},AbortController)}
 let calls=0;

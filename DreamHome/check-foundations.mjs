@@ -44,7 +44,7 @@ export function checkFoundations({system,scene,build,check,room,initial}){
   });
   check('ground follows move, resize, rotation and removal; undo and saved layouts reconstruct it exactly',()=>{
     const first=room(24),second=room(30);system.beginGesture();build.updateRoom(second,{x:40});build.updateRoom(second,{width:4,depth:8});build.rotateRoom(second);system.commitGesture();
-    const saved=system.serialize(),ground=shape();assert.equal(hit(29,3.5).object,undefined);assert.ok(hit(40,2.5).object);
+    const saved=system.serialize(),ground=shape();assert.ok(hit(29,3.5).point.y<.14,'removed ground exposes the lower island/seabed surface');assert.ok(hit(40,2.5).object);
     system.undo();assert.equal(build.room(second).x,30);assert.ok(hit(29,3.5).object);system.redo();assert.deepEqual(system.serialize(),saved);assert.deepEqual(shape(),ground);
     for(let i=0;i<3;i++){system.loadSaved(saved);assert.deepEqual(system.serialize(),saved);assert.deepEqual(shape(),ground)}
     const before=system.serialize();system.beginGesture();build.remove(first);system.cancelGesture();assert.deepEqual(system.serialize(),before);assert.deepEqual(shape(),ground);
@@ -52,8 +52,8 @@ export function checkFoundations({system,scene,build,check,room,initial}){
   check('upper floors keep their bordered slab without adding a second ground platform',()=>{
     const first=room(24),before=shape(),upper=room(24,0,2);assert.deepEqual(shape(),before);const b=box(upper);near(b.max.y-build.height(build.room(upper)),0);near(b.max.y-b.min.y,.2);assert.equal(hit(24,0).id,'floor-2');assert.equal(build.remove(first),false);
   });
-  check('snow props recognize expanded real ground and disappear when their supporting extension is removed',()=>{
+  check('snow props remain on free outdoor ground when a supporting extension is removed',()=>{
     const id=room(24),scatter=system.scatter,point=new THREE.Vector3(24,.14,3.5);assert.ok(scatter.paint('snow',point,1));scatter.flush();assert.ok(scatter.root.getObjectByName('Scatter-snow').count>0);
-    system.transaction(()=>build.remove(id));assert.equal(scatter.root.getObjectByName('Scatter-snow').count,0);system.undo();assert.ok(scatter.root.getObjectByName('Scatter-snow').count>0);system.load(initial);
+    system.transaction(()=>build.remove(id));assert.ok(scatter.root.getObjectByName('Scatter-snow').count>0);system.undo();assert.ok(scatter.root.getObjectByName('Scatter-snow').count>0);system.load(initial);
   });
 }

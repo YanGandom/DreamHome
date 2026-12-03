@@ -1,3 +1,4 @@
+import {installOceanLighting} from './ocean-lighting.js';
 import {createOceanReflection} from './ocean-reflection.js';
 import {makeMarineModels,animateRayWing} from './marine-models.js';
 import {createReef,WATER_LEVEL} from './marine-habitat.js';
@@ -18,7 +19,7 @@ export function createIsland({scene,world,camera,canvas,controls,system,blocked=
   const land=new THREE.Group();land.name='EditableIsland';world.add(land);
   const materials=[],geometries=[],sphere=new THREE.SphereGeometry(1,24,16);geometries.push(sphere);
   const mat=(color,extra={})=>{const m=new THREE.MeshStandardMaterial({color,roughness:.65,...extra});materials.push(m);return m};
-  const sand=mat(config.color),beach=mat('#e9d5a6'),submerged=mat('#9ac7b5'),pale=mat('#d9eef0'),orange=mat('#ff903e'),white=mat('#fff6df'),black=mat('#263f50');
+  const sand=mat(config.color),beach=mat('#e9d5a6'),submerged=mat('#c3c6a6'),pale=mat('#d9eef0'),orange=mat('#ff903e'),white=mat('#fff6df'),black=mat('#263f50');
   function ell(parent,name,p,s,m){const o=new THREE.Mesh(sphere,m);o.name=name;o.position.set(...p);o.scale.set(...s);parent.add(o);return o}
   const shoreline=(a,w=config.width,d=config.depth)=>new THREE.Vector2(Math.cos(a)*w/2*coastFactor(a),Math.sin(a)*d/2*coastFactor(a));
   function terrainGeometry(inner,outer,y0,y1){const positions=[],n=192;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2,p=shoreline(a),q=shoreline(b);const A=[p.x*inner,y0,p.y*inner],B=[q.x*inner,y0,q.y*inner],C=[q.x*outer,y1,q.y*outer],D=[p.x*outer,y1,p.y*outer];positions.push(...A,...B,...C,...A,...C,...D)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();g.computeBoundingSphere();return g}
@@ -52,7 +53,7 @@ export function createIsland({scene,world,camera,canvas,controls,system,blocked=
     if(resized){reef.rebuild(config);behavior.resize();turtle.resize()}
     try{storage?.setItem(ISLAND_KEY,JSON.stringify(config))}catch{}return true;
   }
-  function update(dt){if(disposed)return;dt=Number.isFinite(dt)?Math.min(.1,Math.max(0,dt)):0;time+=dt;const pos=waterGeometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,Math.sin(pos.getX(i)*.5+time*.8)*.025+Math.cos(pos.getZ(i)*.43+time*.6)*.022);pos.needsUpdate=true;waterMaterial.uniforms.time.value=time;waterMaterial.uniforms.daylight.value=doc?.body?.classList?.contains?.('night')?0:1;
+  function update(dt){if(disposed)return;dt=Number.isFinite(dt)?Math.min(.1,Math.max(0,dt)):0;time+=dt;waterMaterial.uniforms.time.value=time;waterMaterial.uniforms.daylight.value=doc?.body?.classList?.contains?.('night')?0:1;
     behavior.update(dt);
     turtle.update(dt);
     for(const a of animals){const t=a.nav.animationTime;
@@ -77,6 +78,7 @@ export function createIsland({scene,world,camera,canvas,controls,system,blocked=
   for(const name of ['island','bottle']){$(name+'-close')?.addEventListener('click',()=>{$(name+'-panel').hidden=true});$(name+'-panel')?.addEventListener('click',e=>{if(e.target===$(name+'-panel'))$(name+'-panel').hidden=true})}
   $('island-save')?.addEventListener('click',()=>{const ok=setConfig({width:Number($('island-width').value),depth:Number($('island-depth').value),color:$('island-color').value});$('island-error').textContent=ok?'':'尺寸超出范围，或岸边已有建筑和物件，请先移开。';if(ok)$('island-panel').hidden=true});
   $('island-open')?.addEventListener('click',()=>interact('land',0));
+  installOceanLighting(materials,waterMaterial.uniforms);
   update(0);
   return{renderReflection:reflection.render,root,land,water,animals,bottles,corals,behavior,turtle,update,interact,pick,setConfig,get config(){return{...config}},dispose(){release();turtle.dispose();reflection.dispose();disposed=true;land.children.forEach(o=>o.geometry.dispose());land.removeFromParent();root.removeFromParent();reef.mesh.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
 }

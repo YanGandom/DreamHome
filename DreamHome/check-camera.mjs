@@ -10,11 +10,20 @@ const before=system.serialize();
 
 // A user may pan/rotate/enable orbit before requesting a fixed view.
 camera.position.set(10,14,17);controls.target.set(3,1,2);controls.update();controls.autoRotate=true;
-button.onclick();settle();
-assert.equal(controls.autoRotate,false);same(camera.position,views.top.p);same(controls.target,views.top.t);
+const focus=controls.target.clone(),offset=camera.position.clone().sub(focus),heading=Math.atan2(offset.x,offset.z),distance=offset.length();
+button.onclick();const start=performance.now();
+for(const elapsed of [0,200,500,800,999,1100,1500]){
+  stepSceneFrame(start+elapsed);const v=camera.position.clone().sub(controls.target);
+  assert.ok(Math.abs(Math.atan2(v.x,v.z)-heading)<1e-6,'heading stays fixed throughout the transition');
+  assert.ok(Math.abs(v.length()-distance)<1e-5,'distance stays fixed');same(controls.target,focus.toArray());
+}
+assert.equal(controls.autoRotate,false);
 assert.ok(camera.getWorldDirection(new THREE.Vector3()).dot(new THREE.Vector3(0,-1,0))>.999999);
 assert.equal(label.textContent,'原始位置');assert.equal(button.attributes['aria-pressed'],'true');
-button.onclick();settle();same(camera.position,views.overview.p);same(controls.target,views.overview.t);
+button.onclick();stepSceneFrame(performance.now()+16);
+const firstReturn=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+assert.ok(firstReturn.phi<.01,'first return frame must not snap to the normal-view .08-radian limit');
+settle();same(camera.position,views.overview.p);same(controls.target,views.overview.t);
 assert.equal(label.textContent,'俯视');assert.equal(button.attributes['aria-pressed'],'false');
 assert.deepEqual(system.serialize(),before);
 
@@ -31,11 +40,14 @@ const saved=system.serialize();button.onclick();settle();assert.equal(model.view
 button.onclick();settle();assert.equal(model.view,'outside');assert.equal(model.getModel(id+'-roof').children[0].layers.mask&1,1);
 assert.deepEqual(system.serialize(),saved);system.load(before);
 
-// A true overhead view still contains the original site on portrait and landscape screens.
+// Responsive resizing must not reset the user's heading, focus or zoom.
 for(const [width,height]of [[390,420],[844,230],[1600,900]]){
+  goView('overview',true);
   const mount=document.querySelector('#scene');mount.clientWidth=width;mount.clientHeight=height;
-  editor.options.onResize();goView('top',true);camera.updateMatrixWorld(true);
-  for(const x of [-11,11])for(const z of [-8,10]){const p=new THREE.Vector3(x,0,z).project(camera);assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1,`${width}x${height}: site should fit`)}
+  editor.options.onResize();const origin=controls.target.clone(),v=camera.position.clone().sub(origin),angle=Math.atan2(v.x,v.z);
+  goView('top',true);camera.updateMatrixWorld(true);const topOffset=camera.position.clone().sub(controls.target);
+  same(controls.target,origin.toArray());assert.ok(Math.abs(topOffset.length()-v.length())<1e-5);assert.ok(Math.abs(Math.atan2(topOffset.x,topOffset.z)-angle)<1e-6);
+  const center=origin.project(camera);assert.ok(Math.abs(center.x)<1e-5&&Math.abs(center.y)<1e-5,`${width}x${height}: focus remains centred`);
 }
 goView('overview',true);
-console.log('4 camera checks passed: exact return, rapid taps/inertia, room exit without data changes, mobile framing');
+console.log('4 camera checks passed: stable heading/focus/distance throughout overhead transition, exact return and rapid taps, room exit, mobile framing');
