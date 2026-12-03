@@ -1,5 +1,16 @@
 # Mobile rendering optimization — 2026-12-03
 
+## Model simplification
+
+Reduced primitive tessellation according to detail size while retaining flower/petal count, rug tuft count, stair steps, colors, UVs and smooth normals. Mounted torus geometry retains its original bounds so existing window placement saves round-trip exactly. Rebuilt 84 catalog previews.
+
+- Default editable furniture: 454,084 → 139,658 triangles (69% reduction).
+- One salon plant: 14,160 → 2,912; tufted rug: 31,936 → 5,408.
+- Curved stairs: 26,976 → 8,316; straight stairs: 21,336 → 6,168.
+- Mobile-sized first-level main-pass measurement: approximately 647,000 → 338,000 triangles. Draw calls remain about 630–645; this is geometry reduction, not a batching or real-phone FPS claim.
+
+Model budget/UV/normal, editor, building, railing, wall, thumbnail, game-flow and island checks passed. Mobile-sized browser editing/save/screenshot checks passed without console errors; day rendering visually inspected. Existing documented localization/turtle issues are outside this change.
+
 ## Follow-up: remove delayed water reflections
 
 Device feedback found throttled scene reflections visibly lagged. The lagoon now allocates no reflection target and performs zero mirror passes. Water uses a soft, daylight-aware sky sheen and broader, weaker highlights, preserving depth color, animated ripples, foam and underwater caustics. The historical reflection budget measurements below describe the previous version, not this follow-up. Island regression checks explicitly prohibit mirror rendering and reflection texture sampling; mobile-sized day/night browser checks and build pass. Actual device smoothness still needs confirmation.

@@ -12,6 +12,7 @@
     "test:walls": "node check-wall-components.mjs",
     "test:ocean": "node check-marine-life.mjs && node check-island.mjs && node check-sea-turtle.mjs && node check-ocean-reflection.mjs",
     "test:performance": "node check-mobile-performance.mjs",
+    "test:models": "node check-model-budget.mjs",
     "setup": "node setup.cjs"
   },
   "engines": {
