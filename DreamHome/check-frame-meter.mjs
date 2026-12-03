@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createFrameMeter} from './render-performance.js';
+const m=createFrameMeter();let s=m.tick(0);
+assert.equal(s.fps,0);
+for(let i=1;i<=300;i++)s=m.tick(i*1000/60);
+assert.ok(Math.abs(s.fps-60)<.001);assert.ok(Math.abs(s.averageFps-60)<.001);
+s=m.tick(5500);assert.ok(s.fps<45,'long stalls are included');
+for(let i=1;i<=180;i++)s=m.tick(5500+i*1000/30);
+assert.ok(Math.abs(s.fps-30)<.001);assert.ok(Math.abs(s.averageFps-30)<.001);
+m.reset();assert.equal(m.tick(100000).fps,0,'hidden-tab gap excluded after reset');
+console.log('PASS 60/30 FPS, rolling windows, long stalls and visibility reset');
