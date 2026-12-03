@@ -1,5 +1,4 @@
 import {installOceanLighting} from './ocean-lighting.js';
-import {createOceanReflection} from './ocean-reflection.js';
 import {makeMarineModels,animateRayWing} from './marine-models.js';
 import {createReef,WATER_LEVEL} from './marine-habitat.js';
 import {createMarineBehavior} from './marine-behavior.js';
@@ -31,7 +30,9 @@ export function createIsland({scene,world,camera,canvas,controls,system,blocked=
   const waterMaterial=createOceanMaterial(config.width,config.depth);materials.push(waterMaterial);
   const waterGeometry=new THREE.PlaneGeometry(170,170,96,96);waterGeometry.rotateX(-Math.PI/2);geometries.push(waterGeometry);
   const water=new THREE.Mesh(waterGeometry,waterMaterial);water.position.y=WATER_LEVEL;water.name='ShallowOcean';water.userData.oceanWater=true;water.renderOrder=3;root.add(water);
-  const reflection=createOceanReflection(scene,water,waterMaterial);
+  // No offscreen scene mirror: soft sky light is evaluated in the water shader
+  // each frame, so camera movement cannot expose an old reflected image.
+  const reflection={stats:{renders:0,skipped:0,enabled:false},render(){},dispose(){}};
   const bed=ell(root,'SandySeaFloor',[0,-17,0],[130,.2,130],mat('#123e61'));
   const reef=createReef({root,materials,geometries,config}),corals=reef.corals;
   const animals=makeMarineModels({root,materials,geometries,ell,mat,black,pale,orange,white}),bottles=[];

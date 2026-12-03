@@ -11,7 +11,6 @@ export function createOceanMaterial(width,depth){return new THREE.ShaderMaterial
  worldPos=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}
  `,fragmentShader:`
  uniform float time;uniform vec2 islandSize;uniform float daylight;varying vec3 worldPos;
- uniform sampler2D reflectionMap;uniform mat4 reflectionMatrix;uniform float reflectionReady;
  float coast(float a){return 1.0+.085*sin(3.0*a+.4)+.055*cos(5.0*a-1.1)+.035*sin(7.0*a+.7);}
  float bed(float r){
  if(r<1.1)return mix(.13,-.3,clamp((r-1.0)/.1,0.0,1.0));
@@ -33,13 +32,11 @@ export function createOceanMaterial(width,depth){return new THREE.ShaderMaterial
  vec3 color=mix(vec3(.075,.48,.43),vec3(.025,.29,.36),1.0-exp(-depth*.18));
  color=mix(color,vec3(.012,.095,.19),smoothstep(4.0,13.0,depth));color*=.95+.05*noise(p*.22+time*.012);
  float opacity=clamp(.08+(1.0-exp(-opticalDepth*.105))*.85+fresnel*.25,.08,.96);
- vec4 reflected=reflectionMatrix*vec4(worldPos,1.0);vec2 uv=reflected.xy/max(reflected.w,.001)+n.xz*.018;
- float valid=step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0)*reflectionReady;
- vec3 sky=mix(vec3(.20,.43,.55),vec3(.65,.81,.86),pow(facing,.4));
- vec3 reflection=mix(sky,texture2D(reflectionMap,clamp(uv,vec2(.002),vec2(.998))).rgb,valid);
- color*=mix(.25,1.0,daylight);color=mix(color,reflection,clamp(.06+fresnel*.78,.0,.84));
+ // Broad sky sheen, without recognizable building silhouettes or stale frames.
+ vec3 sky=mix(vec3(.20,.43,.55),vec3(.65,.81,.86),pow(facing,.4))*mix(.12,1.0,daylight);
+ color*=mix(.25,1.0,daylight);color=mix(color,sky,.05+fresnel*.38);
  vec3 halfway=normalize(normalize(vec3(-.4,1.0,.5))+view);
- float spec=pow(max(dot(n,halfway),0.0),190.0)*.32+pow(max(dot(n,halfway),0.0),34.0)*.025;
+ float spec=pow(max(dot(n,halfway),0.0),72.0)*.12+pow(max(dot(n,halfway),0.0),20.0)*.035;
  color+=vec3(1.0,.94,.77)*spec*daylight;
  // Broken wash advances shoreward and dissolves instead of outlining the island.
  float wash=fract(time*.115),wash2=fract(time*.115+.5),variation=(noise(p*1.6+time*.04)-.5)*.12;

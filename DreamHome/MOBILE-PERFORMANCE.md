@@ -1,5 +1,9 @@
 # Mobile rendering optimization — 2026-12-03
 
+## Follow-up: remove delayed water reflections
+
+Device feedback found throttled scene reflections visibly lagged. The lagoon now allocates no reflection target and performs zero mirror passes. Water uses a soft, daylight-aware sky sheen and broader, weaker highlights, preserving depth color, animated ripples, foam and underwater caustics. The historical reflection budget measurements below describe the previous version, not this follow-up. Island regression checks explicitly prohibit mirror rendering and reflection texture sampling; mobile-sized day/night browser checks and build pass. Actual device smoothness still needs confirmation.
+
 Preserves scene assets, snow, water appearance, editing and gameplay. Changes:
 
 - Reflection capped at 12 Hz while moving / 6 Hz while idle; editing helpers and underwater actors excluded from mirror pass. Shadow update state survives mirror rendering.
