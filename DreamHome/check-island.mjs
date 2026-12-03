@@ -12,8 +12,8 @@ const app=window.__winterScene,island=app.island;
 assert.ok(Math.abs(coastFactor(.2)-coastFactor(.2+Math.PI))>.03,'coast is asymmetric');
 assert.ok(island.land.children.at(-1).geometry.attributes.position.array.some(v=>v<=-16),'seabed slopes down to deep ocean');
 assert.equal(island.water.material.isShaderMaterial,true);
-const fin=island.animals[0].wings[0],finBefore=Array.from(fin.geometry.attributes.position.array);island.update(.05);assert.notDeepEqual(Array.from(fin.geometry.attributes.position.array),finBefore,'ray wings flex across their surface');
-const fishBody=island.animals[3].model.getObjectByName('ContinuousStripedBody');assert.ok(fishBody.geometry.attributes.color.count>3000,'continuous detailed striped surface');
+const fin=island.animals[0].wings[0],finBefore=Array.from(fin.geometry.attributes.position.array),phaseBefore=fin.material.userData.rayWingTime.value;island.update(.05);assert.notEqual(fin.material.userData.rayWingTime.value,phaseBefore,'GPU wing phase advances');assert.deepEqual(Array.from(fin.geometry.attributes.position.array),finBefore,'GPU animation avoids vertex uploads');
+const fishBody=island.animals[3].model.getObjectByName('ContinuousStripedBody');assert.ok(fishBody.userData.marineLod.high.attributes.color.count>3000,'continuous detailed striped surface retained');assert.ok(fishBody.userData.marineLod.low.attributes.position.count<fishBody.userData.marineLod.high.attributes.position.count,'distant fish use fewer vertices');
 assert.equal(island.animals.filter(a=>a.type==='ray').length,3);assert.equal(island.animals.filter(a=>a.type==='fish').length,7);assert.equal(island.bottles.length,3);assert.equal(island.corals.length,31);
 const top=island.land.children[0].geometry.attributes.position;for(let i=0;i<top.count;i++)assert.ok(Math.abs(top.getY(i)-.13)<1e-6);
 assert.ok(island.land.children[3].geometry.attributes.position.array.some(v=>v<-3),'shore slopes below water');
@@ -28,7 +28,7 @@ for(let i=0;i<600;i++){
  if(i%40===0)for(const actor of island.animals){
   actor.model.updateMatrixWorld(true);
   actor.model.traverse(o=>{if(!o.isMesh)return;const positions=o.geometry.attributes.position;
-   for(let j=0;j<positions.count;j+=7){vertex.fromBufferAttribute(positions,j).applyMatrix4(o.matrixWorld);
+   for(let j=0;j<positions.count;j+=7){vertex.fromBufferAttribute(positions,j);if(o.material.userData.rayWingTime){const u=Math.min(1,Math.abs(vertex.x)/1.65);vertex.y+=Math.sin(o.material.userData.rayWingTime.value-u*2.2)*u*u*.40}vertex.applyMatrix4(o.matrixWorld);
     assert.ok(vertex.y<WATER_LEVEL-.02,actor.model.name+' animated geometry stays submerged');
     assert.ok(vertex.y>seabedHeight(vertex.x,vertex.z,island.config)+.015,actor.model.name+' fins and tail clear the sloping seabed');
    }

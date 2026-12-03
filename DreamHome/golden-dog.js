@@ -18,7 +18,8 @@ export function createGoldenDog({scene,system,random=Math.random}){
   const tail=new THREE.Group();tail.position.set(0,.85,-.44);body.add(tail);
   for(let i=0;i<5;i++)ell(tail,'FeatherTail',0,.06+i*.065,-i*.12,.10-i*.012,.12-i*.012,.14, i>2?light:coat);
   const step=.55,cols=34,rows=27,x0=-9.1,z0=-6.4,clearance=.47;
-  let cells=[],route=[],current=-1,state='idle',timer=1.5,rebuild=0,time=0,disposed=false;
+  let cells=[],route=[],current=-1,state='idle',timer=1.5,rebuild=0,time=0,disposed=false,gridDirty=true;
+  const unsubscribe=system.subscribe?.(()=>{gridDirty=true});
   const point=i=>new THREE.Vector3(x0+(i%cols)*step,.16,z0+Math.floor(i/cols)*step);
   function rebuildGrid(){
     if(system.construction?.state.customGround){cells=[];root.visible=false;return}
@@ -40,7 +41,7 @@ export function createGoldenDog({scene,system,random=Math.random}){
     let end=candidates[Math.floor(random()*candidates.length)];route=[];while(end!==current){route.unshift(end);end=parents.get(end)}state='walk';
   }
   function update(dt,paused=false){
-    if(disposed)return;dt=Math.min(.05,Math.max(0,dt));time+=dt;rebuild-=dt;if(rebuild<=0&&!paused){rebuildGrid();rebuild=2}
+    if(disposed)return;dt=Math.min(.05,Math.max(0,dt));time+=dt;rebuild-=dt;if(gridDirty&&rebuild<=0&&!paused){rebuildGrid();gridDirty=false;rebuild=.2}
     if(!root.visible)return;
     if(!paused){
       if(state==='walk'&&route.length){const destination=point(route[0]),delta=destination.clone().sub(root.position),distance=delta.length(),travel=.85*dt;const angle=Math.atan2(delta.x,delta.z),difference=Math.atan2(Math.sin(angle-root.rotation.y),Math.cos(angle-root.rotation.y));root.rotation.y+=difference*Math.min(1,dt*9);
@@ -58,5 +59,5 @@ export function createGoldenDog({scene,system,random=Math.random}){
     const blink=time%4.7<.12;eyes.forEach(eye=>eye.scale.y=blink?.008:.052);
   }
   rebuildGrid();
-  return{root,update,get state(){return state},get route(){return route.map(point)},get position(){return root.position.clone()},dispose(){disposed=true;root.removeFromParent();geo.dispose();collar.geometry.dispose();for(const m of [coat,light,earMat,dark,pink,collarMat])m.dispose()}};
+  return{root,update,get state(){return state},get route(){return route.map(point)},get position(){return root.position.clone()},dispose(){unsubscribe?.();disposed=true;root.removeFromParent();geo.dispose();collar.geometry.dispose();for(const m of [coat,light,earMat,dark,pink,collarMat])m.dispose()}};
 }

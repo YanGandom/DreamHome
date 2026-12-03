@@ -53,8 +53,20 @@ export function createIsland({scene,world,camera,canvas,controls,system,blocked=
     if(resized){reef.rebuild(config);behavior.resize();turtle.resize()}
     try{storage?.setItem(ISLAND_KEY,JSON.stringify(config))}catch{}return true;
   }
+  const lowSphere=new THREE.SphereGeometry(1,12,8);geometries.push(lowSphere);
+  const lodMeshes=[];root.traverse(o=>{if(o.isMesh&&o.geometry===sphere&&o.name!=='SandySeaFloor'){o.userData.marineLod={high:sphere,low:lowSphere};lodMeshes.push(o)}else if(o.userData.marineLod)lodMeshes.push(o)});
+  const lodPosition=new THREE.Vector3(),lodScale=new THREE.Vector3();let lodTimer=0;
+  function updateLod(dt){
+   lodTimer-=dt;if(lodTimer>0)return;lodTimer=.25;
+   const height=canvas?.clientHeight||canvas?.getBoundingClientRect?.().height||900;
+   const pixelsPerUnit=height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+   for(const animal of animals)animal.nav.far=camera.position.distanceToSquared(animal.model.position)>35*35;
+   for(const o of lodMeshes){o.getWorldPosition(lodPosition);o.getWorldScale(lodScale);const pixels=2*Math.max(...lodScale.toArray())*pixelsPerUnit/Math.max(1,camera.position.distanceTo(lodPosition));
+    const levels=o.userData.marineLod;if(pixels<38)o.geometry=levels.low;else if(pixels>52)o.geometry=levels.high;
+   }
+  }
   function update(dt){if(disposed)return;dt=Number.isFinite(dt)?Math.min(.1,Math.max(0,dt)):0;time+=dt;waterMaterial.uniforms.time.value=time;waterMaterial.uniforms.daylight.value=doc?.body?.classList?.contains?.('night')?0:1;
-    behavior.update(dt);
+    updateLod(dt);behavior.update(dt);
     turtle.update(dt);
     for(const a of animals){const t=a.nav.animationTime;
       if(a.type==='ray'){a.wings.forEach(w=>animateRayWing(w,t*2.3));a.tail.rotation.y=Math.sin(t*2)*.14}
@@ -80,5 +92,5 @@ export function createIsland({scene,world,camera,canvas,controls,system,blocked=
   $('island-open')?.addEventListener('click',()=>interact('land',0));
   installOceanLighting(materials,waterMaterial.uniforms);
   update(0);
-  return{renderReflection:reflection.render,root,land,water,animals,bottles,corals,behavior,turtle,update,interact,pick,setConfig,get config(){return{...config}},dispose(){release();turtle.dispose();reflection.dispose();disposed=true;land.children.forEach(o=>o.geometry.dispose());land.removeFromParent();root.removeFromParent();reef.mesh.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
+  return{reflectionStats:reflection.stats,renderReflection:reflection.render,root,land,water,animals,bottles,corals,behavior,turtle,update,interact,pick,setConfig,get config(){return{...config}},dispose(){release();turtle.dispose();reflection.dispose();disposed=true;land.children.forEach(o=>o.geometry.dispose());land.removeFromParent();root.removeFromParent();reef.mesh.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
 }

@@ -75,7 +75,7 @@ export function createSceneEditor({scene,camera,renderer,controls,furnitureSyste
       });ui.list.append(card);
     }
   }
-  let interaction;
+  let interaction,helpersDirty=true,lastHelperKey='';
   builder=createBuildingControls({scene,camera,renderer,controls,system,occluders,toast,onInteract,onLooseSelect:id=>select(id),onSelect:()=>{if(!editing)setEditing(true);interaction?.close()},onView:(view,room)=>{interaction?.close();onBuildingView(view,room)}});
   if(system.scatter)scatterControls=createScatterControls({scene,camera,renderer,controls,system,list:ui.list,toast,onStart:()=>{interaction.close();builder?.close();if(!editing)setEditing(true);onInteract()},onFinish:()=>{renderLibrary();renderInspector()}});
   interaction=createObjectControls({scene,camera,renderer,controls,system,occluders,onInteract,onRemove:remove,onSelection:(id,mode,floorId)=>{if(id||floorId)builder?.dismiss();selectedId=id;selectedFloorId=floorId||null;operation=mode;renderInspector();renderLibrary()}});
@@ -127,7 +127,11 @@ export function createSceneEditor({scene,camera,renderer,controls,furnitureSyste
   ui.collapse.addEventListener('click',()=>setLibraryCollapsed(!libraryCollapsed));
   for(const button of document.querySelectorAll('[data-category]'))button.addEventListener('click',()=>setCategory(button.dataset.category));
   ui.list.addEventListener('wheel',event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX)){ui.list.scrollLeft+=event.deltaY;event.preventDefault()}},{passive:false});
-  system.subscribe(type=>{renderInspector();if(type!=='preview')renderLibrary();if(type==='commit')save()});
+  system.subscribe(type=>{helpersDirty=true;renderInspector();if(type!=='preview')renderLibrary();if(type==='commit')save()});
   renderInspector();renderLibrary();
-  return{previewThumbnail:(record,img)=>thumbnails.request(record,img,true),refreshLibrary:renderLibrary,select,pick:interaction.pick,pickFloor:interaction.pickFloor,beginMode:interaction.beginMode,close:interaction.close,setEditing,setCategory,setLibraryCollapsed,builder,update:(now=performance.now())=>{interaction.update();builder?.update();scatterControls?.update(now);if(!libraryDrag&&!builder?.dragging&&!scatterControls?.dragging)thumbnails.update()},get libraryCollapsed(){return libraryCollapsed},get selectedId(){return selectedId},get selectedFloorId(){return interaction.selectedFloorId},get mode(){return interaction.mode},get editing(){return editing},get dragging(){return!!libraryDrag?.moved||interaction.dragging||!!builder?.dragging||!!scatterControls?.dragging},setStorageKey:key=>{storageKey=key},get storageKey(){return storageKey}};
+  return{previewThumbnail:(record,img)=>thumbnails.request(record,img,true),refreshLibrary:renderLibrary,select,pick:interaction.pick,pickFloor:interaction.pickFloor,beginMode:interaction.beginMode,close:interaction.close,setEditing,setCategory,setLibraryCollapsed,builder,update:(now=performance.now())=>{
+    const key=[selectedId,selectedFloorId,builder?.selectedId,operation,...camera.position.toArray(),...camera.quaternion.toArray(),camera.aspect,camera.fov,renderer.domElement.clientWidth,renderer.domElement.clientHeight].join(',');
+    if(helpersDirty||key!==lastHelperKey){interaction.update();builder?.update();helpersDirty=false;lastHelperKey=key}
+    scatterControls?.update(now);if(!libraryDrag&&!interaction.dragging&&!builder?.dragging&&!scatterControls?.dragging)thumbnails.update({idle:!controls.autoRotate,now})
+  },get libraryCollapsed(){return libraryCollapsed},get selectedId(){return selectedId},get selectedFloorId(){return interaction.selectedFloorId},get mode(){return interaction.mode},get editing(){return editing},get dragging(){return!!libraryDrag?.moved||interaction.dragging||!!builder?.dragging||!!scatterControls?.dragging},setStorageKey:key=>{storageKey=key},get storageKey(){return storageKey}};
 }

@@ -18,7 +18,8 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
     const wings=[-1,1].map(sign=>{const wing=new THREE.Group();wing.position.set(sign*.13,.35,0);model.add(wing);ell(wing,'Wing',[sign*.075,-.06,-.03],[.10,.14,.25],plumage);if(!isWhite)for(let i=0;i<2;i++)ell(wing,'WingStripe',[sign*.12,-.08,-.035-i*.09],[.03,.11,.025],dark);return wing});
     model.visible=false;return{id,isWhite,profile,model,body,head,wings,state:'away',next:id*.8,elapsed:0,duration:0,from:new THREE.Vector3(),to:new THREE.Vector3(),anchor:new THREE.Vector3(),nextAction:0,action:'peck',phase:random()*6};
   });
-  let time=0,press=null,disposed=false,cachedBoxes=[],nextScan=0;
+  let time=0,press=null,disposed=false,cachedBoxes=[],nextScan=0,obstaclesDirty=true;
+  const unsubscribe=system.subscribe?.(()=>{obstaclesDirty=true});
   function obstacles(){return [...system.all().filter(r=>r.root.visible).map(r=>new THREE.Box3().setFromObject(r.root)),...(system.construction?.wallRecords()||[]).map(r=>new THREE.Box3().setFromObject(r.root)),...(system.construction?.all()||[]).filter(r=>r.level===1).map(r=>new THREE.Box3(new THREE.Vector3(r.x-r.width/2,0,r.z-r.depth/2),new THREE.Vector3(r.x+r.width/2,2,r.z+r.depth/2)))].filter(b=>b.min.y<1&&b.max.y>.25)}
   function clear(p,boxes,except=-1){return p.x> -8.6&&p.x<8.6&&p.z> -6.1&&p.z<8.1&&!boxes.some(b=>p.x>b.min.x-.3&&p.x<b.max.x+.3&&p.z>b.min.z-.3&&p.z<b.max.z+.3)&&!birds.some(b=>b.id!==except&&b.state!=='away'&&b.anchor.distanceTo(p)<.8)}
   const frustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4();
@@ -39,7 +40,7 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
   }
   function flyAway(id){const b=birds[id];if(!b||b.state==='away'||b.state==='leaving')return false;b.state='leaving';b.elapsed=0;b.from.copy(b.model.position);b.to.copy(offscreen(b.from,b.id+1));b.duration=THREE.MathUtils.clamp(b.from.distanceTo(b.to)/15,2.2,6);return true}
   function update(dt){
-    if(disposed)return;dt=Math.min(.1,Math.max(0,dt));time+=dt;if(time>=nextScan){cachedBoxes=obstacles();nextScan=time+1;}
+    if(disposed)return;dt=Math.min(.1,Math.max(0,dt));time+=dt;if(obstaclesDirty&&time>=nextScan){cachedBoxes=obstacles();nextScan=time+.2;obstaclesDirty=false;}
     for(const b of birds){
       if(b.state==='away'){if(time>=b.next)arrive(b);continue}
       b.elapsed+=dt;const flying=b.state==='landing'||b.state==='leaving';
@@ -75,5 +76,5 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
   function release(){if(!press)return;const p=press;press=null;controls.enabled=p.enabled;if(canvas.hasPointerCapture(p.pointer))canvas.releasePointerCapture(p.pointer)}
   const up=e=>{if(press?.pointer!==e.pointerId)return;const p=press;release();e.preventDefault();e.stopImmediatePropagation();if(Math.hypot(e.clientX-p.x,e.clientY-p.y)<12)flyAway(p.id)};
   eventTarget?.addEventListener?.('pointerdown',down,{capture:true});eventTarget?.addEventListener?.('pointerup',up,{capture:true});eventTarget?.addEventListener?.('pointercancel',release,{capture:true});eventTarget?.addEventListener?.('blur',release);
-  return{root,birds,update,flyAway,pick,cycleSeconds:180,dispose(){release();disposed=true;root.removeFromParent();sphere.dispose();materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
+  return{root,birds,update,flyAway,pick,cycleSeconds:180,dispose(){unsubscribe?.();release();disposed=true;root.removeFromParent();sphere.dispose();materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
 }

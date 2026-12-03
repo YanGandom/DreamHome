@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 export function coastFactor(a){return 1+.085*Math.sin(3*a+.4)+.055*Math.cos(5*a-1.1)+.035*Math.sin(7*a+.7)}
 // Depth follows the terrain shelves. The reef remains readable through the lagoon.
 export function createOceanMaterial(width,depth){return new THREE.ShaderMaterial({
- name:'LagoonWater',transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ name:'LagoonWater',transparent:true,depthWrite:false,side:THREE.FrontSide,
  uniforms:{time:{value:0},islandSize:{value:new THREE.Vector2(width/2,depth/2)},daylight:{value:1}},
  vertexShader:`
  uniform float time;varying vec3 worldPos;

@@ -11,6 +11,7 @@
     "test": "node check-editor.mjs && node check-building.mjs && node check-game-flow.mjs && node check-railings.mjs && node check-outdoor-plots.mjs && node check-stacked-components.mjs && node check-loading.mjs && node check-interface.mjs && node check-camera.mjs && node check-progression.mjs && node check-settings.mjs && node check-i18n.mjs && node check-audio.mjs",
     "test:walls": "node check-wall-components.mjs",
     "test:ocean": "node check-marine-life.mjs && node check-island.mjs && node check-sea-turtle.mjs && node check-ocean-reflection.mjs",
+    "test:performance": "node check-mobile-performance.mjs",
     "setup": "node setup.cjs"
   },
   "engines": {

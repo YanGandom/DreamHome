@@ -151,7 +151,8 @@ export function createMarineBehavior({animals,corals,getConfig,random=Math.rando
     const turn=Math.abs(angleDelta(n.desiredHeading,n.heading));
     n.desiredSpeed=best?pace*clamp(1-turn/2.4,.12,1):0;
     n.desiredY=best?Math.max(best.y,n.target.y):p.y+.15;
-    n.steerIn=.16+n.rng()*.11;
+    // Distant fish choose steering less often, but integrate motion and collision every frame.
+    n.steerIn=n.far?.45+n.rng()*.15:.16+n.rng()*.11;
   }
 
   function step(dt) {
