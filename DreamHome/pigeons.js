@@ -70,11 +70,16 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
       b.head.rotation.x=peck?Math.max(0,Math.sin(time*b.profile.peck+b.phase))*.85:preen?.45+Math.sin(time*7+b.phase)*.12:0;
       b.head.rotation.y=look?Math.sin(time*b.profile.look+b.phase)*.5:preen?(b.id%2?1:-1)*1.2:0;
       b.body.position.y=.28+(!flying&&b.action==='walk'?Math.sin(time*(14+b.id*2)+b.phase)*.025:0);
-      const height=Math.max(0,b.model.position.y-.16),fade=1-THREE.MathUtils.smoothstep(height,.05,1.4);
-      b.shadow.visible=b.model.visible&&fade>0&&clear(b.model.position,cachedBoxes,b.id);
-      b.shadow.position.set(b.model.position.x,.155,b.model.position.z);
-      b.shadow.scale.set(.50+height*.18,.68+height*.18,1);
-      b.shadow.material.uniforms.opacity.value=.19*fade;
+      // Paving can sit above the beach. Never bury the contact patch at a fixed Y.
+      const open=clear(b.model.position,cachedBoxes,b.id);
+      if(open&&(b.shadowGround===undefined||time>=(b.nextShadowGround||0))){
+        b.shadowGround=system.placement?.heightAt(b.model.position.x,b.model.position.z,.85)??.16;b.nextShadowGround=time+.15;
+      }
+      const ground=b.shadowGround??.16,height=Math.max(0,b.model.position.y-ground),fade=1-THREE.MathUtils.smoothstep(height,.2,8);
+      b.shadow.visible=b.model.visible&&fade>0&&open;
+      b.shadow.position.set(b.model.position.x,ground+.012,b.model.position.z);
+      b.shadow.scale.set(.65+height*.10,.85+height*.10,1);
+      b.shadow.material.uniforms.opacity.value=.32*fade;
     }
   }
   const ray=new THREE.Raycaster();

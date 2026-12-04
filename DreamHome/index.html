@@ -125,7 +125,7 @@
       const files=['vendor/three.module.js','vendor/OrbitControls.js','vendor/RoundedBoxGeometry.js','vendor/BufferGeometryUtils.js','scene.js','island.js','marine-models.js','marine-habitat.js','marine-behavior.js','sea-turtle.js','ocean-material.js','ocean-lighting.js','ocean-caustics.js','render-performance.js','ocean-reflection.js','bottle-messages.js','golden-dog.js','pigeons.js','game-rules.js','game-flow.js','progression.js','progression-ui.js','levels.js','level-config.js','level-presets.js','settings.js','game-audio.js','i18n.js','locale-data.js','furniture-system.js','editor.js','object-controls.js','scene-picking.js','ground-selection.js','placement.js','architecture-system.js','wall-mounting.js','wall-stacking.js','floor-system.js','floor-controls.js','model-thumbnails.js','thumbnail-manifest.js','railing-system.js','wall-handles.js','wall-details.js','library-carry.js','foundation-system.js','outdoor-plots.js','building-system.js','building-controls.js','scene-menu.js','scatter-system.js','scatter-controls.js'];
       await Promise.all(files.map(checkFile));
       message.textContent='依赖已就绪，正在创建 3D 场景…';
-        await import('./scene.js?v=20261204-bird-shadow-1');
+        await import('./scene.js?v=20261204-bird-shadow-2');
         const {startGame}=await import('./game-flow.js');startGame(window.__winterScene);
         const app=window.__winterScene;
         // Keep initial layout replacement, viewport resize and shader warm-up behind the loader.
