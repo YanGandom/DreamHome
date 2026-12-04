@@ -5,7 +5,15 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
   const sphere=new THREE.SphereGeometry(1,10,7),materials=[];
   const mat=color=>{const m=new THREE.MeshStandardMaterial({color,roughness:.8});materials.push(m);return m};
   const grey=mat('#a9b3be'),dark=mat('#525f73'),neck=mat('#55847f'),purple=mat('#77718e'),white=mat('#fff9ee'),whiteShade=mat('#e5e4dd'),eye=mat('#29272a'),feet=mat('#c58078');
-  function ell(parent,name,p,s,m){const mesh=new THREE.Mesh(sphere,m);mesh.name=name;mesh.position.set(...p);mesh.scale.set(...s);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh}
+  function ell(parent,name,p,s,m){const mesh=new THREE.Mesh(sphere,m);mesh.name=name;mesh.position.set(...p);mesh.scale.set(...s);mesh.castShadow=false;mesh.receiveShadow=true;parent.add(mesh);return mesh}
+  // Bird silhouettes cannot use the throttled world shadow map. A tiny soft
+  // contact patch follows each bird every frame and fades out above the ground.
+  const shadowGeometry=new THREE.PlaneGeometry(1,1);
+  const shadowMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+    uniforms:{opacity:{value:.19}},
+    vertexShader:'varying vec2 shadowUv;void main(){shadowUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'varying vec2 shadowUv;uniform float opacity;void main(){float r=length((shadowUv-.5)*2.0);gl_FragColor=vec4(0.08,0.10,0.08,(1.0-smoothstep(.12,1.0,r))*opacity);}'
+  });
   const birds=Array.from({length:4},(_,id)=>{
     const model=new THREE.Group();model.name='Pigeon-'+(id+1);model.userData.pigeonId=id;root.add(model);
     const isWhite=id>=2,plumage=isWhite?white:grey;
@@ -16,7 +24,8 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
     ell(head,'Neck',[0,.015,0],[.11,.16,.12],isWhite?white:id%2?purple:neck);ell(head,'Head',[0,.16,.04],[.13,.13,.14],plumage);ell(head,'Beak',[0,.13,.19],[.045,.035,.095],isWhite?feet:dark);ell(head,'Cere',[0,.15,.15],[.05,.03,.05],white);
     for(const sign of [-1,1]){ell(head,'Eye',[sign*.105,.19,.11],[.022,.023,.015],eye);ell(model,'Foot',[sign*.09,.023,.06],[.032,.022,.09],feet)}
     const wings=[-1,1].map(sign=>{const wing=new THREE.Group();wing.position.set(sign*.13,.35,0);model.add(wing);ell(wing,'Wing',[sign*.075,-.06,-.03],[.10,.14,.25],plumage);if(!isWhite)for(let i=0;i<2;i++)ell(wing,'WingStripe',[sign*.12,-.08,-.035-i*.09],[.03,.11,.025],dark);return wing});
-    model.visible=false;return{id,isWhite,profile,model,body,head,wings,state:'away',next:id*.8,elapsed:0,duration:0,from:new THREE.Vector3(),to:new THREE.Vector3(),anchor:new THREE.Vector3(),nextAction:0,action:'peck',phase:random()*6};
+    const shadow=new THREE.Mesh(shadowGeometry,shadowMaterial.clone());shadow.name='PigeonContactShadow';shadow.rotation.x=-Math.PI/2;shadow.visible=false;shadow.userData.editorHelper=true;shadow.raycast=()=>{};root.add(shadow);materials.push(shadow.material);
+    model.visible=false;return{id,isWhite,profile,model,body,head,wings,shadow,state:'away',next:id*.8,elapsed:0,duration:0,from:new THREE.Vector3(),to:new THREE.Vector3(),anchor:new THREE.Vector3(),nextAction:0,action:'peck',phase:random()*6};
   });
   let time=0,press=null,disposed=false,cachedBoxes=[],nextScan=0,obstaclesDirty=true;
   const unsubscribe=system.subscribe?.(()=>{obstaclesDirty=true});
@@ -42,7 +51,7 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
   function update(dt){
     if(disposed)return;dt=Math.min(.1,Math.max(0,dt));time+=dt;if(obstaclesDirty&&time>=nextScan){cachedBoxes=obstacles();nextScan=time+.2;obstaclesDirty=false;}
     for(const b of birds){
-      if(b.state==='away'){if(time>=b.next)arrive(b);continue}
+      if(b.state==='away'){b.shadow.visible=false;if(time>=b.next)arrive(b);continue}
       b.elapsed+=dt;const flying=b.state==='landing'||b.state==='leaving';
       if(flying){const u=Math.min(1,b.elapsed/b.duration),ease=u*u*(3-2*u);b.model.position.lerpVectors(b.from,b.to,ease);b.model.rotation.y=Math.atan2(b.to.x-b.from.x,b.to.z-b.from.z);b.model.rotation.x=b.state==='leaving'?-.3:.12;
         if(u===1){if(b.state==='leaving'){
@@ -61,6 +70,11 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
       b.head.rotation.x=peck?Math.max(0,Math.sin(time*b.profile.peck+b.phase))*.85:preen?.45+Math.sin(time*7+b.phase)*.12:0;
       b.head.rotation.y=look?Math.sin(time*b.profile.look+b.phase)*.5:preen?(b.id%2?1:-1)*1.2:0;
       b.body.position.y=.28+(!flying&&b.action==='walk'?Math.sin(time*(14+b.id*2)+b.phase)*.025:0);
+      const height=Math.max(0,b.model.position.y-.16),fade=1-THREE.MathUtils.smoothstep(height,.05,1.4);
+      b.shadow.visible=b.model.visible&&fade>0&&clear(b.model.position,cachedBoxes,b.id);
+      b.shadow.position.set(b.model.position.x,.155,b.model.position.z);
+      b.shadow.scale.set(.50+height*.18,.68+height*.18,1);
+      b.shadow.material.uniforms.opacity.value=.19*fade;
     }
   }
   const ray=new THREE.Raycaster();
@@ -76,5 +90,5 @@ export function createPigeons({scene,system,camera,canvas,controls,blocked=()=>f
   function release(){if(!press)return;const p=press;press=null;controls.enabled=p.enabled;if(canvas.hasPointerCapture(p.pointer))canvas.releasePointerCapture(p.pointer)}
   const up=e=>{if(press?.pointer!==e.pointerId)return;const p=press;release();e.preventDefault();e.stopImmediatePropagation();if(Math.hypot(e.clientX-p.x,e.clientY-p.y)<12)flyAway(p.id)};
   eventTarget?.addEventListener?.('pointerdown',down,{capture:true});eventTarget?.addEventListener?.('pointerup',up,{capture:true});eventTarget?.addEventListener?.('pointercancel',release,{capture:true});eventTarget?.addEventListener?.('blur',release);
-  return{root,birds,update,flyAway,pick,cycleSeconds:180,dispose(){unsubscribe?.();release();disposed=true;root.removeFromParent();sphere.dispose();materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
+  return{root,birds,update,flyAway,pick,cycleSeconds:180,dispose(){unsubscribe?.();release();disposed=true;root.removeFromParent();sphere.dispose();shadowGeometry.dispose();shadowMaterial.dispose();materials.forEach(m=>m.dispose());eventTarget?.removeEventListener?.('pointerdown',down,true);eventTarget?.removeEventListener?.('pointerup',up,true);eventTarget?.removeEventListener?.('pointercancel',release,true);eventTarget?.removeEventListener?.('blur',release)}};
 }

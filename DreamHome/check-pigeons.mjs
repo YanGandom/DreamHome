@@ -12,10 +12,11 @@ assert.equal(new Set(flock.birds.map(b=>b.profile.actions.join(','))).size,4);
 for(const b of flock.birds){assert.ok(b.profile.speed>.3);assert.ok(b.profile.peck>5);if(b.isWhite){assert.equal(b.body.material.color.getHexString(),'fff9ee');for(const wing of b.wings){assert.equal(wing.getObjectByName('Wing').material,b.body.material);assert.equal(wing.getObjectByName('WingStripe'),undefined)}}}
 for(let i=0;i<80;i++)flock.update(.1);
 assert.equal(flock.birds.filter(b=>b.state==='ground').length,4);
+for(const b of flock.birds){b.model.traverse(o=>{if(o.isMesh)assert.equal(o.castShadow,false,'birds never enter cached world shadows')});assert.equal(b.shadow.visible,true);assert.equal(b.shadow.position.x,b.model.position.x);assert.equal(b.shadow.position.z,b.model.position.z)}
 const bird=flock.birds[0],aim=bird.model.position.clone().add(new THREE.Vector3(0,.3,0));camera.position.copy(aim).add(new THREE.Vector3(0,1,3));camera.lookAt(aim);camera.updateMatrixWorld(true);
 const event={target:canvas,button:0,isPrimary:true,pointerId:4,clientX:400,clientY:300,preventDefault(){},stopImmediatePropagation(){}};
 assert.equal(flock.pick(event),0);handlers.get('pointerdown')(event);assert.equal(controls.enabled,false);handlers.get('pointerup')(event);assert.equal(controls.enabled,true);assert.equal(captures.size,0);assert.equal(bird.state,'leaving');
-for(let i=0;i<40;i++)flock.update(.1);assert.equal(bird.state,'away');assert.equal(bird.model.visible,false);
+for(let i=0;i<40;i++){flock.update(.1);for(const b of flock.birds){if(b.shadow.visible){assert.equal(b.shadow.position.x,b.model.position.x);assert.equal(b.shadow.position.z,b.model.position.z)}if(b.model.position.y>1.56||b.state==='away')assert.equal(b.shadow.visible,false)}}assert.equal(bird.state,'away');assert.equal(bird.model.visible,false);
 for(let i=0;i<650;i++)flock.update(.1);assert.ok(flock.birds.every(b=>b.state==='away'));
 let arrivals=0,last=bird.state;
 for(let i=0;i<3100;i++){flock.update(.1);if(bird.state==='landing'&&last==='away')arrivals++;last=bird.state;for(const b of flock.birds)assert.ok(b.model.position.toArray().every(Number.isFinite))}
